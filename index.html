@@ -18,7 +18,7 @@ header{display:flex;align-items:center;gap:12px;height:44px;color:var(--c);font-
 header svg{width:40px;height:40px}
 #stage{flex:1 1 200px;min-height:200px;display:flex;align-items:center;justify-content:center;position:relative;touch-action:none}
 #stage.low{flex-basis:96px;min-height:96px}#stage.low>svg{overflow:visible;max-height:90px}
-#stage.free{touch-action:auto}
+#stage.free{touch-action:auto;flex:1 0 auto;min-height:0;padding:4px 0 10px}
 #stage>svg,#stage>canvas{width:min(100%,300px);height:auto;max-height:46vh;max-height:46dvh}
 h1{color:var(--c);font-size:29px;line-height:1.15;margin:0 0 4px;text-align:center;font-weight:700;overflow-wrap:anywhere}
 .en{text-align:center;color:var(--c);opacity:.75;font-size:15px;margin:0 0 14px}
@@ -36,9 +36,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 .tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0}
 #put:not(:empty){margin-bottom:10px}
 .tile{border:1px solid var(--dim);padding:8px 11px;min-height:44px;font-size:16px}
+.word:disabled{color:var(--c);opacity:1}
 .word{border-bottom:1px dotted var(--c);color:var(--c);font-size:21px;margin:0 3px;padding:3px 0;font-weight:700}
 .word.on{background:var(--c);color:#000}
 .fact{font-size:23px;line-height:1.35;text-align:center;text-wrap:balance}
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.langs .go{margin:0}
+.cycle{font-size:15px;color:#a9cfcb}.cycle p{margin:0 0 4px}
+.seed{color:var(--c);font-weight:700}
+textarea.short{min-height:78px;margin-bottom:8px}
 textarea{width:100%;background:#000;color:var(--w);border:1px solid var(--c);font:inherit;padding:12px;min-height:96px;border-radius:0;-webkit-user-select:text;user-select:text}
 .sepula{display:flex;gap:9px;justify-content:center;font-size:32px;font-weight:700;color:#173f3c}
 .sepula b.on{color:var(--c)}
@@ -51,6 +56,8 @@ textarea{width:100%;background:#000;color:var(--w);border:1px solid var(--c);fon
 <body>
 <div id="app"><header><span id="mark"></span><span id="count"></span></header>
 <div id="stage"></div><main id="main"></main></div>
+<script src="text.js"></script>
+<script src="glyphs.js"></script>
 <script src="logic.js"></script>
 <script src="lock.js"></script>
 <script src="gates.js"></script>

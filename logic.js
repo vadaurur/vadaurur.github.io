@@ -1,9 +1,6 @@
-// Pure parts, no page access: tested by test.py.
 "use strict";
-// Air time from the phone's motion sensor: in free fall it reads close to zero.
 class AirMeter{
   constructor(){this.total=0;this.start=null;this.turn=[0,0,0];this.last=null;this.done=0;this.rest=false}
-  // t in ms, g = size of acceleration including gravity (m/s2), r = rotation rate in deg/s
   feed(t,g,r=[0,0,0]){
     const dt=this.last===null?0:Math.min(100,t-this.last)/1000;this.last=t;
     if(this.start===null){
@@ -20,7 +17,6 @@ class AirMeter{
       return{type:"land",air,total:this.total,spin:deg>=280?360:deg>=120?180:0}}
     return null}
 }
-// OM, pause, HUM. Short breaks inside a tone are forgiven.
 class ChantMeter{
   constructor(need=2.5,pause=0.7){this.need=need;this.pause=pause;this.step=0;this.sum=0;this.quiet=0;this.last=null}
   feed(t,voiced){
@@ -32,7 +28,6 @@ class ChantMeter{
       if(this.sum>=this.need){this.step++;this.quiet=0}}
     return this.step}   // 0 OM, 1 pause, 2 HUM, 3 done
 }
-// Is there a steady human tone (70-500 Hz) in this piece of sound?
 function voicedTone(buf,rate,floor=0.008){
   let e=0;for(const v of buf)e+=v*v;const rms=Math.sqrt(e/buf.length);
   if(rms<floor)return{voiced:false,rms,clarity:0,hz:0};
@@ -43,45 +38,47 @@ function voicedTone(buf,rate,floor=0.008){
     const c=s/(Math.sqrt(a*b)||1);if(c>best){best=c;at=lag}}
   return{voiced:best>0.8,rms,clarity:best,hz:at?rate/at:0}
 }
-// The same dream always gives the same sign.
 function seedOf(text){let h=2166136261;for(const ch of text.normalize("NFC").toLowerCase().replace(/\s+/g," ").trim()){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const FAMILY=["om","hum","tram","hrih","ah"],familyOf=seed=>FAMILY[Math.floor(rng(seed)()*5)];
+const VAJRA='<path d="M0 -12Q7 -7 0 -2Q-7 -7 0 -12M0 12Q7 7 0 2Q-7 7 0 12M0 -12V12"/>';
+const EMBLEM={om:'<circle r="9"/><path d="M0 -9V9M-9 0H9M-6.4 -6.4L6.4 6.4M6.4 -6.4L-6.4 6.4"/>',hum:VAJRA,
+ tram:'<path d="M0 -12C3 -6 8 -3 8 3A8 8 0 0 1 -8 3C-8 -3 -3 -6 0 -12Z"/><circle cy="3" r="2.6" fill="#6cfff3" stroke="none"/>',
+ hrih:'<path d="M0 9Q-6 -1 0 -11Q6 -1 0 9M0 9Q-10 7 -10 -4Q-4 -3 0 9M0 9Q10 7 10 -4Q4 -3 0 9"/>',ah:VAJRA+'<g transform="rotate(90)">'+VAJRA+'</g>'};
 function signSVG(seed,size=300){
-  const R=rng(seed),pick=a=>a[Math.floor(R()*a.length)],C="#6cfff3";
-  const P=(r,deg)=>{const a=(deg-90)*Math.PI/180;return[(100+r*Math.cos(a)).toFixed(1),(100+r*Math.sin(a)).toFixed(1)]};
-  const arc=(r,a,b)=>{const[p,q]=[P(r,a),P(r,b)];return`<path d="M${p}A${r} ${r} 0 ${b-a>180?1:0} 1 ${q}"/>`};
-  const dot=(r,a,s)=>{const p=P(r,a);return`<circle cx="${p[0]}" cy="${p[1]}" r="${s}" fill="${C}" stroke="none"/>`};
-  const ring=(r,a,s)=>{const p=P(r,a);return`<circle cx="${p[0]}" cy="${p[1]}" r="${s}" fill="#000"/>`};
-  const line=(r1,a1,r2,a2)=>`<path d="M${P(r1,a1)}L${P(r2,a2)}"/>`;
-  const n=pick([3,4,5,6,7,7,8]),st=360/n,ro=54+Math.floor(R()*12),off=R()<.35?st/2:0,alt=pick(["same","same","dot","tick"]);let s="";
-  const shell=pick(["ring","ring","broken","double","open"]);
-  if(shell==="ring"||shell==="double")s+=`<circle cx="100" cy="100" r="${ro}"/>`;
-  if(shell==="double")s+=`<circle cx="100" cy="100" r="${ro-10}" stroke-width="2"/>`;
-  if(shell==="broken")for(let i=0;i<n;i++)s+=arc(ro,i*st+st*.14,(i+1)*st-st*.14);
-  if(shell==="open")s+=arc(ro,28,332);
-  const outer=pick(["ray","raydot","wedge","comb","moon","wave"]);
-  for(let i=0;i<n;i++){const a=i*st+off,o=ro+8,h=a+st/2;
-    if(alt==="dot"&&outer!=="wave")s+=dot(o+5,h,3.2);
-    if(alt==="tick"&&outer!=="wave")s+=line(o,h,o+8,h);
-    if(outer==="ray")s+=line(o,a,o+18,a);
-    if(outer==="raydot")s+=line(o,a,o+13,a)+dot(o+19,a,4.5);
-    if(outer==="wedge")s+=`<path d="M${P(o,a)}L${P(o+20,a-7)}L${P(o+20,a+7)}Z" fill="${C}" stroke="none"/>`;
-    if(outer==="comb")s+=arc(o+3,a-13,a+13)+line(o+3,a-13,o+15,a-11)+line(o+3,a,o+15,a)+line(o+3,a+13,o+15,a+11);
-    if(outer==="moon")s+=ring(o+9,a,7);
-    if(outer==="wave")s+=`<path d="M${P(o+2,a-st*.36)}Q${P(o+24,a-st*.16)} ${P(o+9,a)}T${P(o+14,a+st*.34)}"/>`}
-  const inner=pick(["spokes","leaves","orbit","steps","moons","none"]),depth=.5+R()*.2,k=shell==="double"?ro-10:ro;
-  for(let i=0;i<n;i++){const a=i*st+(n%2?0:st/2);
-    if(inner==="spokes")s+=line(20,a,k,a);
-    if(inner==="leaves")s+=`<path d="M${P(17,a)}Q${P(k*.62,a-st*.42)} ${P(k-7,a)}Q${P(k*.62,a+st*.42)} ${P(17,a)}"/>`;
-    if(inner==="orbit")s+=dot(k*depth,a,4);
-    if(inner==="moons")s+=ring(k*depth,a,6);
-    if(inner==="steps")s+=arc(k*depth,a-st*.27,a+st*.27)}
-  if(R()<.6)s+=line(0,0,k,0)+line(0,180,k,180);
-  const heart=pick(["dot","ring","eye"]);
-  s+=heart==="dot"?dot(0,0,11):heart==="ring"?ring(0,0,11):ring(0,0,14)+dot(0,0,5);
-  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="${size}" height="${size}" role="img" aria-label="Twój znak"><rect width="200" height="200" fill="#000"/><g fill="none" stroke="${C}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${s}</g></svg>`
+  const R=rng(seed),fam=FAMILY[Math.floor(R()*5)],pick=a=>a[Math.floor(R()*a.length)],C="#6cfff3";
+  const P=(r,deg)=>{const a=(deg-90)*Math.PI/180;return(r*Math.cos(a)).toFixed(1)+" "+(r*Math.sin(a)).toFixed(1)};
+  const poly=(r,n,off=0)=>`<path d="M${Array.from({length:n},(_,i)=>P(r,off+i*360/n)).join("L")}Z"/>`;
+  const at=(r,a,body,k=1)=>`<g transform="translate(${P(r,a)}) rotate(${a}) scale(${k})">${body}</g>`;
+  const around=(n,off,f)=>Array.from({length:n},(_,i)=>f(off+i*360/n)).join("");
+  let s="",glyph=.5;const em=EMBLEM[fam];
+  const n=pick([8,12,16]),st=360/n;s+='<circle r="73"/>';
+  const outer=pick(["flame","petal","ray","bead","wedge","gate"]);
+  s+=around(n,0,a=>outer==="flame"?`<path d="M${P(73,a-st*.42)}Q${P(80,a-st*.1)} ${P(95,a+st*.12)}Q${P(84,a+st*.18)} ${P(73,a+st*.42)}"/>`:
+    outer==="petal"?`<path d="M${P(73,a-st/2)}Q${P(92,a-st*.42)} ${P(94,a)}Q${P(92,a+st*.42)} ${P(73,a+st/2)}"/>`:
+    outer==="ray"?`<path d="M${P(79,a)}L${P(94,a)}M${P(79,a+st/2)}L${P(85,a+st/2)}"/>`:
+    outer==="bead"?at(84,a,'<circle r="5"/>')+at(84,a+st/2,`<circle r="1.8" fill="${C}" stroke="none"/>`):
+    outer==="wedge"?`<path d="M${P(77,a)}L${P(94,a-st*.22)}L${P(94,a+st*.22)}Z" fill="${C}" stroke="none"/>`:
+    `<path d="M${P(80,a-st*.3)}L${P(80,a+st*.3)}M${P(80,a-st*.3)}L${P(92,a-st*.3)}M${P(80,a)}L${P(92,a)}M${P(80,a+st*.3)}L${P(92,a+st*.3)}"/>`);
+  const frame=pick(["square","up","down","hexagram","octagram","lotus","circle"]);
+  if(frame==="square"){s+='<path d="M-10 -40V-48H-17V-55H17V-48H10V-40H40V-10H48V-17H55V17H48V10H40V40H10V48H17V55H-17V48H-10V40H-40V10H-48V17H-55V-17H-48V-10H-40V-40Z"/>'+around(4,45,a=>at(62,a,em,.62));glyph=.56}
+  if(frame==="up"||frame==="down"){const o=frame==="up"?0:180;s+=poly(73,3,o)+around(3,o+60,a=>at(54,a,em,1.05))+`<circle cy="0" r="35" stroke-width="1.6"/>`;glyph=.46}
+  if(frame==="hexagram"){s+=poly(73,3)+poly(73,3,180)+around(6,30,a=>at(59,a,em,.68));glyph=.48}
+  if(frame==="octagram"){s+=poly(73,4)+poly(73,4,45)+around(4,22.5,a=>at(63,a,`<circle r="2.4" fill="${C}" stroke="none"/>`)+at(63,a+45,`<circle r="2.4" fill="${C}" stroke="none"/>`))+`<circle r="44" stroke-width="1.6"/>`;glyph=.6}
+  if(frame==="lotus"){const m=pick([5,6,8]),q=360/m;s+=around(m,0,a=>`<path d="M${P(34,a-q*.4)}Q${P(58,a-q*.46)} ${P(70,a)}Q${P(58,a+q*.46)} ${P(34,a+q*.4)}"/>`+(m<8?at(50,a,em,.72):""))+'<circle r="33"/>';glyph=.44}
+  if(frame==="circle"){const m=pick([3,4,6,8]);s+='<circle r="42"/>'+around(m,0,a=>at(57.5,a,em,.9))+(m<8?around(m,180/m,a=>`<path d="M${P(42,a)}L${P(73,a)}" stroke-width="2"/>`):"");glyph=.56}
+  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" width="${size}" height="${size}" role="img"><rect x="-100" y="-100" width="200" height="200" fill="#000"/><g fill="none" stroke="${C}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${s}</g><path transform="scale(${glyph})" d="${GLYPH[fam]}" fill="${C}"/></svg>`
 }
-// The address of the prize is locked with the order of the sentence (see seal.py).
+function upVector(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180;return[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)]}
+const angleTo=(u,v)=>Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v[2])))*180/Math.PI;
+function hiddenUp(r=Math.random){const lean=(20+25*r())*Math.PI/180,to=r()*2*Math.PI;return[Math.sin(lean)*Math.cos(to),Math.sin(lean)*Math.sin(to),-Math.cos(lean)]}
+const plain=t=>t.toLowerCase().replace(/ł/g,"l").replace(/ø/g,"o").replace(/ð/g,"d").replace(/æ/g,"ae").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]+/g," ").trim();
+const THOUGHTS=[/\b(stron|witryn|web ?site|web ?page|site\b|page\b|hjemmesid|webside|side\b|heimasid|netsid)/,/\b(was|wam|ciebie|tobie|ci|you|jer|dig|tykkum|taer|teg|tykur)\b/,/(portal|\bbram|\bwrot|\bgate|\bport\b|\bgatt)/,/\b(swie?t|swiat[yl]|holy|sacred|splendid|hellig|fantastisk|heilag)/,/(chmur|\boblok|cloud|sky|skyggj)/,/dharm/];
+const thoughts=t=>{const p=plain(t);return THOUGHTS.map(r=>r.test(p))};
+function drawNotes(facts,seen=[],r=Math.random){
+  const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const nt=r()<.5?3:4,take=(t,k)=>{const all=facts.map((f,i)=>i).filter(i=>facts[i].t===t),fresh=all.filter(i=>!seen.includes(i));return[...mix(fresh),...mix(all.filter(i=>seen.includes(i)))].slice(0,k)};
+  return mix([...take(1,nt),...take(0,7-nt)])}
 async function unseal(lock,answer){
   if(!lock||!lock.ct)return null;
   const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),ct=hex(lock.ct);
