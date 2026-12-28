@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<title>Vadaurur</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100'/%3E%3Cg stroke='%236cfff3' stroke-width='8' fill='none'%3E%3Ccircle cx='50' cy='50' r='38'/%3E%3Cpath d='M50 12V88'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='13' fill='%236cfff3'/%3E%3C/svg%3E">
+<style>
+:root{--c:#6cfff3;--dim:#2b6b66;--w:#f2fffd}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#000;color:var(--w);font:400 18px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{min-height:100vh;min-height:100dvh;max-width:480px;margin:auto;display:flex;flex-direction:column;
+ padding:max(16px,env(safe-area-inset-top)) 22px max(22px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;height:44px;color:var(--c);font-size:15px}
+header svg{width:40px;height:40px}
+#stage{flex:1 1 200px;min-height:200px;display:flex;align-items:center;justify-content:center;position:relative;touch-action:none}
+#stage.low{flex-basis:96px;min-height:96px}#stage.low>svg{overflow:visible;max-height:90px}
+#stage.free{touch-action:auto}
+#stage>svg,#stage>canvas{width:min(100%,300px);height:auto;max-height:46vh;max-height:46dvh}
+h1{color:var(--c);font-size:29px;line-height:1.15;margin:0 0 4px;text-align:center;font-weight:700;overflow-wrap:anywhere}
+.en{text-align:center;color:var(--c);opacity:.75;font-size:15px;margin:0 0 14px}
+.sub{text-align:center;margin:0 auto 16px;max-width:25em;text-wrap:pretty}
+.sub p{margin:0 0 9px}
+.line{color:var(--c);font-size:20px;line-height:1.35}
+.say{min-height:1.5em;text-align:center;color:var(--c);margin:0 0 12px}
+.say:empty{min-height:0;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0}
+.go{display:block;width:100%;min-height:54px;padding:12px;border:2px solid var(--c);color:var(--c);font-weight:700;margin-top:8px}
+.go:active,.tile:active{background:var(--c);color:#000}
+.go:disabled{border-color:var(--dim);color:var(--dim)}
+.by{display:block;margin:12px auto 0;min-height:44px;padding:8px;color:#8fb8b4;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.two{display:flex;gap:12px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0}
+#put:not(:empty){margin-bottom:10px}
+.tile{border:1px solid var(--dim);padding:8px 11px;min-height:44px;font-size:16px}
+.word{border-bottom:1px dotted var(--c);color:var(--c);font-size:21px;margin:0 3px;padding:3px 0;font-weight:700}
+.word.on{background:var(--c);color:#000}
+.fact{font-size:23px;line-height:1.35;text-align:center;text-wrap:balance}
+textarea{width:100%;background:#000;color:var(--w);border:1px solid var(--c);font:inherit;padding:12px;min-height:96px;border-radius:0;-webkit-user-select:text;user-select:text}
+.sepula{display:flex;gap:9px;justify-content:center;font-size:32px;font-weight:700;color:#173f3c}
+.sepula b.on{color:var(--c)}
+.big{font-size:58px;font-weight:700;color:var(--c);font-variant-numeric:tabular-nums;line-height:1}
+:focus-visible{outline:2px solid var(--w);outline-offset:3px}
+@keyframes in{from{opacity:0}to{opacity:1}} main>*{animation:in .5s both}
+@media(prefers-reduced-motion:reduce){main>*{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"><header><span id="mark"></span><span id="count"></span></header>
+<div id="stage"></div><main id="main"></main></div>
+<script src="logic.js"></script>
+<script src="lock.js"></script>
+<script src="gates.js"></script>
+</body>
+</html>
