@@ -139,27 +139,22 @@ function facts(){
         frame("","",`<div class="sub"><p>${t("truthno")}</p></div><button class="go" id="r">${t("again")}</button>`,emblem(2));$("#r").onclick=deal}})};
   deal()}
 
-/* ---------- 4 translation: his own sentence, typed, then three of ours on the same frame; the tiles are the hint ---------- */
-const vary=(x,y)=>["Sata asher",x,"somon","dammer","fou vish","vadaurur","naf",y];
-const SENTENCES=[["Sata asher","rødafladkhum","somon","dammer","fou vish","vadaurur","naf","mudh","Dharmamøln"],
-  vary("omodatura","vardhunvadar-eshen"),vary("mudatarasopon","omovardhun"),vary("syrkunmatan","shaudang")];
+/* ---------- 4 translation: his own sentence, typed; the tiles are the hint ---------- */
+const WORDS=["Sata asher","rødafladkhum","somon","dammer","fou vish","vadaurur","naf","mudh","Dharmamøln"];
 function translation(){
-  const k=S.url?Math.min(S.tr||0,3):0,WORDS=SENTENCES[k],V=k&&VARS[lang()][k-1],need=k?varied(k):THOUGHTS;   // S.tr = sentences done
-  const means=k?[t("words")[0],V[0],...t("words").slice(2,7),V[1]]:t("words"),tiles=k?V[2]:t("tiles");let busy=false;
-  frame(k?"":"Ganguglødad",t("tr"),`<div class="sub"><p id="how">${k?`${k+1} / 4. ${t("tr2")}`:t("tr1")}</p></div><textarea id="d" class="short" maxlength="300" autocapitalize="sentences" autocomplete="off" aria-label="${t("tr")}" placeholder="${t("trph")}"></textarea>
+  let busy=false,hint=false;
+  frame("Ganguglødad",t("tr"),`<div class="sub"><p id="how">${t("tr1")}</p></div><textarea id="d" class="short" maxlength="300" autocapitalize="sentences" autocomplete="off" aria-label="${t("tr")}" placeholder="${t("trph")}"></textarea>
    <p class="say" aria-live="polite"></p><div class="tiles" id="left"></div><button class="go" id="c">${t("check")}</button><button class="by" id="h">${t("hint")}</button>`,
    `<p style="text-align:center;line-height:1.75;margin:0">${WORDS.map((w,i)=>`<button class="word" data-w="${i}" disabled>${w}</button>`).join(" ")}</p>`);
   stage.classList.add("free","low");const box=$("#d");
-  stage.querySelectorAll(".word").forEach(b=>b.onclick=()=>{stage.querySelectorAll(".on").forEach(o=>o.classList.remove("on"));b.classList.add("on");tick();say(WORDS[b.dataset.w]+" = "+means[b.dataset.w])});
-  $("#h").onclick=()=>{audio();tick();box.style.minHeight="0";box.style.height="56px";main.querySelectorAll("h1,.en").forEach(e=>e.remove());$("#h").remove();$("#how").textContent=t("hint1");stage.querySelectorAll(".word").forEach(b=>b.disabled=false);
-    $("#left").innerHTML=tiles.map(w=>`<button class="tile">${w}</button>`).join("");
+  stage.querySelectorAll(".word").forEach(b=>b.onclick=()=>{stage.querySelectorAll(".on").forEach(o=>o.classList.remove("on"));b.classList.add("on");tick();say(WORDS[b.dataset.w]+" = "+t("words")[b.dataset.w])});
+  $("#h").onclick=()=>{hint=true;audio();tick();box.style.minHeight="0";box.style.height="56px";main.querySelectorAll("h1,.en").forEach(e=>e.remove());$("#h").remove();$("#how").textContent=t("hint1");stage.querySelectorAll(".word").forEach(b=>b.disabled=false);
+    $("#left").innerHTML=t("tiles").map(w=>`<button class="tile">${w}</button>`).join("");
     main.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{tick();box.value=(box.value.trim()+" "+b.textContent).trim()})};
   $("#c").onclick=async()=>{if(busy||!box.value.trim())return box.focus();busy=true;const ep=epoch;audio();box.blur();say(t("reading"));
-    const n=thoughts(box.value,need).filter(Boolean).length,url=!k&&n===6?await unseal(LOCK,"SITE|YOU|PORTAL|HOLY|CLOUD|DHARMA"):null;busy=false;if(ep!==epoch)return;
-    if(k?n<need.length:!url){noSound();return say(t("trn",n).replace("{m}",need.length))}
-    if(k===3){S.tr=0;return pass(t("trend"))}
-    if(url)S.url=url;S.tr=k+1;save();if(k){yesSound();return translation()}
-    chord();frame("","",`<div class="sub"><p>${t("trok")}</p></div><button class="go" id="n">${t("trnx")}</button>`,emblem(3));$("#n").onclick=()=>{audio();translation()}}}
+    const got=thoughts(box.value),n=got.filter(Boolean).length,url=n===6?await unseal(LOCK,"SITE|YOU|PORTAL|HOLY|CLOUD|DHARMA"):null;busy=false;if(ep!==epoch)return;
+    if(url){S.url=url;save();return pass(t("trok"))}
+    noSound();say(t("trn",n))}}
 
 /* ---------- 5 leave the Earth ---------- */
 const NEED=1.08;
