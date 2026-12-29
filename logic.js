@@ -76,7 +76,11 @@ const angleTo=(u,v)=>Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v
 function hiddenUp(r=Math.random){const lean=(20+25*r())*Math.PI/180,to=r()*2*Math.PI;return[Math.sin(lean)*Math.cos(to),Math.sin(lean)*Math.sin(to),-Math.cos(lean)]}
 const plain=t=>t.toLowerCase().replace(/ł/g,"l").replace(/ø/g,"o").replace(/ð/g,"d").replace(/æ/g,"ae").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]+/g," ").trim();
 const THOUGHTS=[/\b(stron|witryn|web ?site|web ?page|site\b|page\b|hjemmesid|webside|side\b|heimasid|netsid)/,/\b(was|wam|ciebie|tobie|ci|you|jer|dig|tykkum|taer|teg|tykur)\b/,/(portal|\bbram|\bwrot|\bgate|\bport\b|\bgatt)/,/\b(swie?t|swiat[yl]|holy|sacred|splendid|hellig|fantastisk|heilag)/,/(chmur|\boblok|cloud|sky|skyggj)/,/dharm/];
-const thoughts=t=>{const p=plain(t);return THOUGHTS.map(r=>r.test(p))};
+const thoughts=(t,list=THOUGHTS)=>{const p=plain(t);return list.map(r=>r.test(p))};
+const PAIRS=[[/(slowni|dictionar|lexicon|ordbog|ordabok)/,/(stat(ek|k)|ship|vessel|pojazd|skib|skip)/],
+  [/(komputer|computer|maszyn|machine|maskin|telda|teldu)/,/(wszechswi|kosmos|cosmos|univers|alheim|rummet|\bspace)/],
+  [/(deskorol|\bdesk|skate|rullubret|rullebraet)/,/(nieb|\bsky|\bskies|heaven|himm|himl|himin)/]];
+const varied=k=>[PAIRS[k-1][0],THOUGHTS[1],THOUGHTS[2],PAIRS[k-1][1]];
 function drawNotes(facts,seen=[],r=Math.random){
   const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   const nt=r()<.5?3:4,take=(t,k)=>{const all=facts.map((f,i)=>i).filter(i=>facts[i].t===t),fresh=all.filter(i=>!seen.includes(i));return[...mix(fresh),...mix(all.filter(i=>seen.includes(i)))].slice(0,k)};
