@@ -10,9 +10,9 @@ const num=(v,d=2)=>lang()==="en"?v.toFixed(d):v.toFixed(d).replace(".",",");
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- emblem: one piece per gate ---------- */
-const PIECES=['<path d="M50 61V88"/>','<path d="M50 12V39"/>','<path d="M50 12A38 38 0 0 1 88 50"/>','<path d="M88 50A38 38 0 0 1 50 88"/>',
- '<path d="M50 88A38 38 0 0 1 12 50"/>','<path d="M12 50A38 38 0 0 1 50 12"/>','<circle cx="50" cy="50" r="13" fill="currentColor" stroke="none"/>'];
-const emblem=n=>`<svg viewBox="0 0 100 100" fill="none" stroke-width="8" aria-hidden="true">${PIECES.map((p,i)=>`<g stroke="currentColor" style="color:${i<n?C:"#122b29"}">${p}</g>`).join("")}</svg>`;
+const arc=mid=>{const p=a=>{a=(a-90)*Math.PI/180;return(50+38*Math.cos(a)).toFixed(2)+" "+(50+38*Math.sin(a)).toFixed(2)};return`<path d="M${p(mid-42.5)}A38 38 0 0 1 ${p(mid+42.5)}"/>`};
+const PIECES=['<path d="M50 66V81"/>','<path d="M50 19V34"/>',arc(0),arc(90),arc(180),arc(270),'<circle cx="50" cy="50" r="13" fill="currentColor" stroke="none"/>'];
+const emblem=n=>n>6?`<svg viewBox="0 0 100 100" fill="none" stroke="${C}" stroke-width="8" aria-hidden="true"><path d="M50 12V88"/><circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="13" fill="${C}" stroke="none"/></svg>`:`<svg viewBox="0 0 100 100" fill="none" stroke-width="8" aria-hidden="true">${PIECES.map((p,i)=>`<g stroke="currentColor" style="color:${i<n?C:"#122b29"}">${p}</g>`).join("")}</svg>`;
 
 /* ---------- sound ---------- */
 let AC,out,bus,top_,mic=false,paused=false;   // gates play into out > bus (silent while the menu is open), the menu into top_
