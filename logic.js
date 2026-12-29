@@ -70,6 +70,8 @@ function signSVG(seed,size=300){
   return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" width="${size}" height="${size}" role="img"><rect x="-100" y="-100" width="200" height="200" fill="#000"/><g fill="none" stroke="${C}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${s}</g><path transform="scale(${glyph})" d="${GLYPH[fam]}" fill="${C}"/></svg>`
 }
 function upVector(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180;return[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)]}
+const HOLD=4,NEAR=9,RIM=40;
+function rub(deg){if(deg<NEAR)return{vol:.34,rough:0};const n=Math.max(0,(RIM-deg)/(RIM-NEAR));return{vol:.25*n,rough:.2+.8*(1-n)}}
 const angleTo=(u,v)=>Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v[2])))*180/Math.PI;
 function hiddenUp(r=Math.random){const lean=(20+25*r())*Math.PI/180,to=r()*2*Math.PI;return[Math.sin(lean)*Math.cos(to),Math.sin(lean)*Math.sin(to),-Math.cos(lean)]}
 const plain=t=>t.toLowerCase().replace(/ł/g,"l").replace(/ø/g,"o").replace(/ð/g,"d").replace(/æ/g,"ae").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]+/g," ").trim();

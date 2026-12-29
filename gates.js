@@ -15,15 +15,22 @@ const PIECES=['<path d="M50 61V88"/>','<path d="M50 12V39"/>','<path d="M50 12A3
 const emblem=n=>`<svg viewBox="0 0 100 100" fill="none" stroke-width="8" aria-hidden="true">${PIECES.map((p,i)=>`<g stroke="currentColor" style="color:${i<n?C:"#122b29"}">${p}</g>`).join("")}</svg>`;
 
 /* ---------- sound ---------- */
-let AC,out;
-function audio(mode="playback"){
+let AC,out,bus,top_,mic=false,paused=false;   // gates play into out > bus (silent while the menu is open), the menu into top_
+function audio(mode=mic?"play-and-record":"playback"){
   try{if(navigator.audioSession)navigator.audioSession.type=mode}catch(e){}
-  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createDynamicsCompressor();const g=AC.createGain();g.gain.value=.8;out.connect(g).connect(AC.destination)}
+  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createDynamicsCompressor();top_=AC.createGain();top_.gain.value=.8;bus=AC.createGain();bus.gain.value=paused?0:1;out.connect(bus).connect(top_).connect(AC.destination)}
   AC.resume&&AC.resume();return AC}
 const PART=[[1,1,1],[2.76,.5,.62],[5.4,.2,.36],[8.9,.07,.2]];
 function bowl(hz,vol=.3,len=4){if(!AC)return;const now=AC.currentTime+.01;
   for(const[k,v,l]of PART)for(const d of[-.6,.7]){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=hz*k+d;
     g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(vol*v/2,now+.012);g.gain.exponentialRampToValueAtTime(.0004,now+len*l);o.connect(g).connect(out);o.start(now);o.stop(now+len*l+.05)}}
+function rubbed(to){
+  const a=AC,g=a.createGain(),scr=a.createGain(),bp=a.createBiquadFilter(),ns=a.createBufferSource(),buf=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  g.gain.value=0;g.connect(to);scr.gain.value=0;bp.type="bandpass";bp.frequency.value=1500;bp.Q.value=1.5;ns.buffer=buf;ns.loop=true;ns.connect(bp).connect(scr).connect(g);ns.start();
+  const os=[[264,.6,0],[264.3,.6,17],[396,.35,0],[396.4,.35,-23],[728,.12,0],[728,.1,41]].map(([h,v,off])=>{const o=a.createOscillator(),q=a.createGain();o.frequency.value=h+off;q.gain.value=v;o.connect(q).connect(g);o.start();return{o,h,off}});
+  return{set(vol,rough,time=.15){const n=a.currentTime;g.gain.setTargetAtTime(vol,n,time);scr.gain.setTargetAtTime(rough*1.1,n,.12);os.forEach(({o,h,off})=>o.frequency.setTargetAtTime(h+off*rough,n,.12))},
+    stop(){g.gain.setTargetAtTime(0,a.currentTime,.5);setTimeout(()=>{ns.stop();os.forEach(x=>x.o.stop())},2800)}}}
 function wood(hz=420,vol=.4){if(!AC)return;const now=AC.currentTime+.005,o=AC.createOscillator(),g=AC.createGain();o.type="triangle";
   o.frequency.setValueAtTime(hz*1.35,now);o.frequency.exponentialRampToValueAtTime(hz,now+.03);g.gain.setValueAtTime(vol,now);g.gain.exponentialRampToValueAtTime(.001,now+.13);o.connect(g).connect(out);o.start(now);o.stop(now+.15)}
 const yesSound=()=>bowl(528,.3,3),noSound=()=>{wood(190,.6);setTimeout(()=>wood(150,.6),170)},tick=()=>wood(760,.18);
@@ -40,11 +47,14 @@ let awake;const stayAwake=()=>{try{navigator.wakeLock&&navigator.wakeLock.reques
 let cleanup=[];
 const onEnd=f=>cleanup.push(f);
 const listen=(t,e,f,o)=>{t.addEventListener(e,f,o);onEnd(()=>t.removeEventListener(e,f,o))};
-function loop(f){let on=true;const step=t=>{if(on){f(t);requestAnimationFrame(step)}};requestAnimationFrame(step);onEnd(()=>on=false)}
+function loop(f){let on=true;const step=t=>{if(on){paused||f(t);requestAnimationFrame(step)}};requestAnimationFrame(step);onEnd(()=>on=false)}
+const later=(ms,f)=>{const k=setTimeout(f,ms);onEnd(()=>clearTimeout(k))};   // forgotten when the screen changes
+let epoch=0;                               // goes up when the menu restarts a gate; slow steps check it
 function clear(){cleanup.forEach(f=>f());cleanup=[]}
 function frame(title,en,html,art=""){
   clear();stage.className="";stage.innerHTML=art;
   document.documentElement.lang=lang();main.innerHTML=(title?`<h1 lang="x-sepula">${title}</h1><p class="en">${en}</p>`:"")+html;
+  $("#open").hidden=!S.lang;$("#open").setAttribute("aria-label",t("menu"));
   $("#mark").innerHTML=S.gate?emblem(Math.min(7,S.gate)):"";
   $("#count").textContent=S.gate>0&&S.gate<7?`${NUM[S.gate]} / sepula`:"";scrollTo(0,0)}
 const say=x=>{const e=$(".say");if(e)e.textContent=x};
@@ -75,7 +85,6 @@ function treaty(){
   $("#n").onclick=()=>{frame("Naumeda",t("wait"),`<div class="sub"><p>${t("wait1")}</p></div><button class="go" id="b">${t("back")}</button>`,emblem(0));$("#b").onclick=treaty}}
 
 /* ---------- 2 tuning: a hidden direction, screen towards the ground, found by ear ---------- */
-const HOLD=4,NEAR=17;
 function tuning(){
   frame("Sundad",t("sig"),`<div class="sub"><p>${t("sig1")}</p><p>${t("sig2")}</p></div>
   <p class="say" aria-live="polite"></p><button class="go" id="s">${t("listen")}</button><button class="by" id="f">${t("finger")}</button>`,`<canvas width="600" height="600"></canvas>`);
@@ -94,13 +103,13 @@ function tuning(){
     running=true;const a=audio();
     const buf=a.createBuffer(1,a.sampleRate*3,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     const ns=a.createBufferSource(),lp=a.createBiquadFilter(),ng=a.createGain();ns.buffer=buf;ns.loop=true;lp.type="bandpass";lp.frequency.value=420;lp.Q.value=.8;ng.gain.value=0;ns.connect(lp).connect(ng).connect(out);ns.start();
-    const rg=a.createGain();rg.gain.value=0;rg.connect(out);
-    const os=[[264,.6],[265.3,.6],[396,.35],[397.1,.35],[728,.12]].map(([h,v])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=h;g.gain.value=v;o.connect(g).connect(rg);o.start();return o});
-    onEnd(()=>{ng.gain.setTargetAtTime(0,a.currentTime,.1);rg.gain.setTargetAtTime(0,a.currentTime,.5);setTimeout(()=>{ns.stop();os.forEach(o=>o.stop())},2500)});
+    const bowlRub=rubbed(out);
+    onEnd(()=>{ng.gain.setTargetAtTime(0,a.currentTime,.1);setTimeout(()=>ns.stop(),2500);bowlRub.stop()});
     const SCALE=[176,198,220,264,297,352,396,440];
     loop(ms=>{if(over)return;const dt=last?Math.min(.1,(ms-last)/1000):0;last=ms;const c=clearness(),here=deg<NEAR;
-      lp.frequency.setTargetAtTime(300+500*(1-c),a.currentTime,.2);ng.gain.setTargetAtTime(here?0:.5*(1-c)+.03,a.currentTime,.15);rg.gain.setTargetAtTime(here?.34:0,a.currentTime,here?.25:.12);
-      strike-=dt;if(!here&&strike<=0){bowl(SCALE[Math.min(7,Math.floor(c*8.5))],.12+.2*c,1.2+1.6*(1-c));strike=1.7-1.25*c}
+      const r=rub(deg),inRim=1-Math.max(0,(RIM-deg)/RIM);bowlRub.set(r.vol,r.rough);
+      lp.frequency.setTargetAtTime(300+500*(1-c),a.currentTime,.2);ng.gain.setTargetAtTime(here?0:.5*(1-c)+.03,a.currentTime,.15);
+      strike-=dt;if(!here&&strike<=0){bowl(SCALE[Math.min(7,Math.floor(c*8.5))],(.12+.2*c)*inRim,1.2+1.6*(1-c));strike=1.7-1.25*c}
       if(here)hold+=dt;else hold=Math.max(0,hold-dt*1.2);
       if(here&&Math.floor(hold)>step){step=Math.floor(hold);bowl([330,396,440,528][Math.min(3,step-1)],.3,3);buzz(40)}
       if(hold<step)step=Math.floor(hold);
@@ -108,7 +117,7 @@ function tuning(){
       if(hold>=HOLD){over=true;buzz([80,80,160]);pass(t("sigok"))}})}
   $("#s").onclick=async()=>{if(running)return;audio();const ok=await askMotion();if(finger)return;$("#s").remove();
     listen(window,"deviceorientation",e=>{if(e.beta===null||finger)return;seen=true;deg=angleTo(upVector(e.beta,e.gamma),target)});
-    start();setTimeout(()=>{if(!seen&&!finger&&!over)useFinger()},ok?1800:300)};
+    start();later(ok?1800:300,()=>{if(!seen&&!finger&&!over)useFinger()})};
   function useFinger(){if(finger)return;finger=true;const b=$("#s");b&&b.remove();$("#f")&&$("#f").remove();
     $(".sub").innerHTML=`<p>${t("finger1")}</p>`;
     const tx=.2+Math.random()*.6,ty=.2+Math.random()*.6;
@@ -142,8 +151,8 @@ function translation(){
   $("#h").onclick=()=>{hint=true;audio();tick();box.style.minHeight="0";box.style.height="56px";main.querySelectorAll("h1,.en").forEach(e=>e.remove());$("#h").remove();$("#how").textContent=t("hint1");stage.querySelectorAll(".word").forEach(b=>b.disabled=false);
     $("#left").innerHTML=t("tiles").map(w=>`<button class="tile">${w}</button>`).join("");
     main.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{tick();box.value=(box.value.trim()+" "+b.textContent).trim()})};
-  $("#c").onclick=async()=>{if(busy||!box.value.trim())return box.focus();busy=true;audio();box.blur();say(t("reading"));
-    const got=thoughts(box.value),n=got.filter(Boolean).length,url=n===6?await unseal(LOCK,"SITE|YOU|PORTAL|HOLY|CLOUD|DHARMA"):null;busy=false;
+  $("#c").onclick=async()=>{if(busy||!box.value.trim())return box.focus();busy=true;const ep=epoch;audio();box.blur();say(t("reading"));
+    const got=thoughts(box.value),n=got.filter(Boolean).length,url=n===6?await unseal(LOCK,"SITE|YOU|PORTAL|HOLY|CLOUD|DHARMA"):null;busy=false;if(ep!==epoch)return;
     if(url){S.url=url;save();return pass(t("trok"))}
     noSound();say(t("trn",n))}}
 
@@ -159,21 +168,21 @@ function leave(){
   const show=v=>{$("#air").textContent=num(v);main.querySelectorAll("#let b").forEach((b,i)=>b.classList.toggle("on",v>=NEED*(i+1)/6-.001))};
   const deck=up=>{$("#deck").style.transform=up?"translateY(-70px) rotate(-7deg)":"";$("#deck").style.transformOrigin="50% 70%"};
   $("#s").onclick=async()=>{audio();const ok=await askMotion();$("#s").remove();$("#txt").remove();$("#how").textContent=t("hold");$("#meter").hidden=false;say(t("jump"));
-    listen(window,"devicemotion",e=>{const a=e.accelerationIncludingGravity;if(!a||a.x===null||over)return;seen=true;
+    listen(window,"devicemotion",e=>{const a=e.accelerationIncludingGravity;if(!a||a.x===null||over||paused)return;seen=true;
       const q=e.rotationRate||{},r=m.feed(performance.now(),Math.hypot(a.x,a.y,a.z),[q.alpha,q.beta,q.gamma]);
       if(!r)return;if(r.type==="up")return deck(1);deck(0);if(r.type!=="land")return;
       bowl([264,330,396,440,528][Math.min(4,Math.floor(r.total/NEED*4))],.35,3);buzz(30);show(Math.min(9.99,r.total));
       say(`${num(r.air)} s. ${r.spin?t("spin",r.spin):t("land")[(m.done-1)%3]}`);
-      if(r.total>=NEED){over=true;setTimeout(()=>pass(t("skok",num(r.total))),1500)}});
-    setTimeout(()=>{if(!seen&&!over)say(t("nomove"))},ok?1800:300)};
+      if(r.total>=NEED){over=true;later(1500,()=>pass(t("skok",num(r.total))))}});
+    later(ok?1800:300,()=>{if(!seen&&!over)say(t("nomove"))})};
   $("#k").onclick=()=>{over=true;audio();pass(t("kneesok"))}}
 
 /* ---------- 6 dream ---------- */
 function dream(){
   frame("Umun",t("dr"),`<div class="sub"><p>${t("dr1")}</p></div>
    <textarea id="d" maxlength="400" aria-label="${t("dr")}" placeholder="${t("drph")}"></textarea><button class="go" id="g">${t("send")}</button>`,emblem(5));
-  $("#g").onclick=async()=>{const v=$("#d").value.trim();if(v.length<3)return $("#d").focus();audio();S.sign=seedOf(v);save();
-    frame("","",`<p class="say">${t("dreaming")}</p>`);[176,220,264,330].forEach((h,i)=>setTimeout(()=>bowl(h,.22,4),i*480));await wait(2200);
+  $("#g").onclick=async()=>{const v=$("#d").value.trim();if(v.length<3)return $("#d").focus();audio();const ep=epoch;S.sign=seedOf(v);save();
+    frame("","",`<p class="say">${t("dreaming")}</p>`);[176,220,264,330].forEach((h,i)=>setTimeout(()=>bowl(h,.22,4),i*480));await wait(2200);if(ep!==epoch)return;
     frame("","",`<div class="sub"><p class="seed">${seedLine()}</p><p>${t("seeds")[familyOf(S.sign)][3]}</p><p>${t("dr2")}</p></div>
      <button class="go" id="n">${t("take")}</button><button class="by" id="p">${t("save")}</button>`,signSVG(S.sign));
     $("#p").onclick=savePicture;$("#n").onclick=()=>pass(t("drok"))}}
@@ -198,16 +207,40 @@ function chant(){
     loop(ms=>{if(over)return;const v=read();level+=((v?1:0)-level)*.12;const st=m.feed(ms,v),p=Math.min(100,m.sum/m.need*100);
       $("#om").setAttribute("stroke-dasharray",`${st?100:p} 200`);$("#hum").setAttribute("stroke-dasharray",`${st>2?100:st===2?p:0} 200`);
       $("#halo").setAttribute("r",60+30*level);say(["OM","Tøsh. "+t("sil"),"HUM",""][st]);
-      if(st>=3){over=true;setTimeout(()=>{audio();pass(t("omok"))},700)}})};
+      if(st>=3){over=true;later(700,()=>{audio();pass(t("omok"))})}})};
   $("#s").onclick=async()=>{if(on)return;const a=audio("play-and-record");$("#s").disabled=true;
     try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
       if(on){ms.getTracks().forEach(t=>t.stop());return}
-      onEnd(()=>{ms.getTracks().forEach(t=>t.stop());audio("playback")});
+      mic=true;audio();onEnd(()=>{mic=false;ms.getTracks().forEach(t=>t.stop());audio("playback")});
       const an=a.createAnalyser();an.fftSize=2048;a.createMediaStreamSource(ms).connect(an);const b=new Float32Array(2048);
       run(()=>{an.getFloatTimeDomainData(b);return voicedTone(b,a.sampleRate).voiced})}
     catch(e){$("#s")&&($("#s").disabled=false);say(t("deaf"))}};
   $("#q").onclick=()=>{audio();$("#q").remove();clear();let down=false;$("#txt").textContent=t("omf");
     listen(stage,"pointerdown",()=>down=true);listen(window,"pointerup",()=>down=false);listen(window,"pointercancel",()=>down=false);run(()=>down)}}
+
+/* ---------- menu: the gate waits underneath, silent ---------- */
+const GATES=[["Aku","aku"],["Sundad","sig"],["Ugdad au lougdum","truth"],["Ganguglødad","tr"],["Syrkunmatan","sk"],["Umun","dr"],["Om ... Hum","om"]];
+const SITE="https://omsepulakoronahum.neocities.org/",INSTA="https://www.instagram.com/om_sepula_korona_hum/",box=$("#menu");
+const pause=p=>{paused=p;if(AC)bus.gain.setTargetAtTime(p?0:1,AC.currentTime,.08)};
+let trial;const hush=()=>{trial&&trial();trial=null};
+function menu(sure=false){
+  hush();const n=Math.min(7,S.gate),link=(u,x)=>`<a class="row" href="${u}" target="_blank" rel="noopener noreferrer">${x}<span aria-hidden="true">↗</span></a>`;
+  box.setAttribute("aria-label",t("menu"));
+  box.innerHTML=`<div class="top"><div class="em">${emblem(n)}</div><ol>${GATES.map(([s,k],i)=>i<n?`<li class="on">${s} <i>${t(k)}</i></li>`:"<li>…</li>").join("")}</ol><button class="x" id="mx" aria-label="${t("close")}">×</button></div>
+   <div class="langs">${LANGS.map(([k,x])=>`<button class="go" lang="${k}" data-m="${k}" aria-pressed="${k===lang()}">${x}</button>`).join("")}</div>
+   ${S.sign!==undefined?`<button class="row" id="ms">${t("sign")}: ${t("save").toLowerCase()}${signSVG(S.sign)}</button>`:""}
+   <button class="row" id="mt">${t("snd")}</button><p class="note" id="mn" aria-live="polite"></p>
+   ${link(SITE,"Om Sepula‑Korona Hum")}${link(INSTA,"Instagram")}
+   ${sure?`<p class="note" style="margin-top:14px">${t("sure")}</p><div class="two"><button class="go" id="ry">${t("sureyes")}</button><button class="go" id="rn">${t("keep")}</button></div>`:`<button class="by" id="mr">${t("redo")}</button>`}`;
+  if(!box.open)box.showModal();
+  $("#mx").onclick=()=>box.close();
+  box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{if(b.dataset.m!==lang()){S.lang=b.dataset.m;save();epoch++;show()}box.close()});
+  if($("#ms"))$("#ms").onclick=savePicture;
+  $("#mt").onclick=()=>{hush();audio();const r=rubbed(top_);r.set(.2,1);const k=[setTimeout(()=>r.set(.3,.5,.5),1300),setTimeout(()=>r.set(.34,0,.4),2600),setTimeout(()=>hush(),6000)];
+    trial=()=>{k.forEach(clearTimeout);r.stop()};$("#mn").textContent=t("sndnote")};
+  if(sure){$("#rn").onclick=()=>menu();$("#ry").onclick=()=>{S={gate:0,seen:S.seen};save();epoch++;show();box.close()};$("#ry").scrollIntoView()}else $("#mr").onclick=()=>menu(true)}
+$("#open").onclick=()=>{pause(true);menu()};
+box.addEventListener("close",()=>{hush();pause(false)});
 
 /* ---------- crown and prize ---------- */
 function crown(){
@@ -217,7 +250,7 @@ function crown(){
   $("#b").onclick=()=>{audio();S.gate=8;save();show()}}
 function prize(){
   const ok=/^https:\/\//.test(S.url||"");chord();
-  frame("Vadaurur",t("po"),`<div class="sub"><p>${ok?t("po1"):t("po0")}</p></div>${ok?'<a class="go" id="go" style="text-align:center;text-decoration:none">${t("enter")}</a>':""}<button class="by" id="z">${t("redo")}</button>`,emblem(7));
+  frame("Vadaurur",t("po"),`<div class="sub"><p>${ok?t("po1"):t("po0")}</p></div>${ok?`<a class="go" id="go" style="text-align:center;text-decoration:none">${t("enter")}</a>`:""}<button class="by" id="z">${t("redo")}</button>`,emblem(7));
   if(ok)$("#go").href=S.url;$("#z").onclick=()=>{S={gate:0,seen:S.seen};save();show()}}
 
 if(S.gate===7&&S.armed&&!dev){S.gate=8;save()}   // the tag was touched again
